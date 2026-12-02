@@ -2,6 +2,8 @@ from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
 from .entity import Entity
 from .const import DOMAIN
 from .source import source_value
+from .schedule_math import next_slot, MOSCOW
+from datetime import datetime
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.core import callback
@@ -57,12 +59,37 @@ class ScheduleSensor(Entity, SensorEntity):
     def extra_state_attributes(self):
         return dict(self.coordinator.schedule.records.get(self.mid, {}))
 
+class ScheduleTimeSensor(Entity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    def __init__(self, coord, key, name, mid=None):
+        super().__init__(coord, key, name, mid)
+        self.key = key
+    @property
+    def native_value(self):
+        c = self.coordinator
+        if self.key == 'last_poll':
+            return c.last_successful_poll
+        record = c.schedule.records.get(self.mid, {})
+        if self.key == 'last_success':
+            raw = record.get('last_success') or (record.get('time') if record.get('status') == 'success' else None)
+            return datetime.fromisoformat(raw) if raw else None
+        opts = c.entry.options
+        if not opts.get('auto_' + self.mid):
+            return None
+        return next_slot(datetime.now(MOSCOW), opts.get('day_' + self.mid, 15),
+                         opts.get('time_' + self.mid, '11:00:00'), record.get('month'))
+    @property
+    def extra_state_attributes(self):
+        if self.key == 'next_submission':
+            return {'timezone': 'Europe/Moscow', 'enabled': bool(self.coordinator.entry.options.get('auto_' + self.mid))}
+        return None
+
 async def async_setup_entry(hass, entry, async_add_entities):
     c=hass.data[DOMAIN][entry.entry_id]
-    entities=[Sensor(c,'balance','Баланс',device_class=SensorDeviceClass.MONETARY,unit='RUB')]
+    entities=[Sensor(c,'balance','Баланс',device_class=SensorDeviceClass.MONETARY,unit='RUB'), ScheduleTimeSensor(c,'last_poll','Последнее успешное обновление')]
     for mid in c.data['meters']:
         entities += [Sensor(c,'reading','Принятые показания',mid),Sensor(c,'date','Дата показаний',mid,SensorDeviceClass.DATE),Sensor(c,'verification','Дата поверки',mid,SensorDeviceClass.DATE)]
-        entities.append(ScheduleSensor(c,'schedule_status','Результат автоотправки',mid))
+        entities.extend([ScheduleSensor(c,'schedule_status','Результат автоотправки',mid), ScheduleTimeSensor(c,'next_submission','Следующая запланированная отправка',mid), ScheduleTimeSensor(c,'last_success','Последняя успешная автоотправка',mid)])
         if entry.options.get('source_'+mid):
             entities.extend([SourceSensor(c,'source','Показания из источника',mid), DifferenceSensor(c,'difference','Непереданное потребление',mid)])
     async_add_entities(entities)

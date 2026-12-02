@@ -29,7 +29,9 @@
           "auto": "Automatic submission",
           "day": "Day of month (15–25)",
           "time": "Submission time (Moscow)",
-          "notify": "Error notifications"
+          "notify": "Error notifications",
+          "max_age": "Maximum source age (hours)",
+          "update_minutes": "Account refresh interval (minutes)"
         }
       },
       "select_meter": {
