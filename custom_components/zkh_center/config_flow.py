@@ -58,30 +58,34 @@ def suggest_source(hass, meter):
 
 
 class ZkhOptionsFlow(config_entries.OptionsFlow):
-    async def async_step_init(self, user_input=None):
-        coord = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
-        if not coord or not coord.data or not coord.data.get('meters'):
-            return self.async_abort(reason='not_ready')
-        self._meters = coord.data['meters']
-        if len(self._meters) == 1:
-            self._mid = next(iter(self._meters))
-            return await self.async_step_meter()
+    async def async_step_select_meter(self, user_input=None):
         if user_input is not None and user_input['meter'] in self._meters:
             self._mid = user_input['meter']
-            return await self.async_step_meter()
+            return await self.async_step_init()
         choices = [
             {'value': mid, 'label': f"{meter['kind']} — № {meter['serial']}"}
             for mid, meter in self._meters.items()
         ]
         return self.async_show_form(
-            step_id='init',
+            step_id='select_meter',
             data_schema=vol.Schema({
                 vol.Required('meter'): SelectSelector(SelectSelectorConfig(
                     options=choices, mode=SelectSelectorMode.DROPDOWN))
             }),
         )
 
-    async def async_step_meter(self, user_input=None):
+    async def async_step_init(self, user_input=None):
+        coord = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        if not coord or not coord.data or not coord.data.get('meters'):
+            return self.async_abort(reason='not_ready')
+        self._meters = coord.data['meters']
+        if not hasattr(self, '_mid'):
+            if len(self._meters) == 1:
+                self._mid = next(iter(self._meters))
+            else:
+                return await self.async_step_select_meter()
+        if self._mid not in self._meters:
+            return self.async_abort(reason='not_ready')
         mid = self._mid
         meter = self._meters[mid]
         opts = dict(self.config_entry.options)
@@ -113,6 +117,6 @@ class ZkhOptionsFlow(config_entries.OptionsFlow):
         }
         schema = self.add_suggested_values_to_schema(vol.Schema(fields), user_input or {})
         return self.async_show_form(
-            step_id='meter', data_schema=schema, errors=errors,
+            step_id='init', data_schema=schema, errors=errors,
             description_placeholders={'serial': meter['serial'], 'kind': meter['kind']},
         )

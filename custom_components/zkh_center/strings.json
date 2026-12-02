@@ -22,12 +22,6 @@
   "options": {
     "step": {
       "init": {
-        "title": "Choose meter",
-        "data": {
-          "meter": "Meter"
-        }
-      },
-      "meter": {
         "title": "Reading submission settings",
         "description": "{kind}, meter № {serial}.\nVerify source units. Automatic submission is experimental.",
         "data": {
@@ -36,6 +30,12 @@
           "day": "Day of month (15–25)",
           "time": "Submission time (Moscow)",
           "notify": "Error notifications"
+        }
+      },
+      "select_meter": {
+        "title": "Choose meter",
+        "data": {
+          "meter": "Meter"
         }
       }
     },
