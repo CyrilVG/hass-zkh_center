@@ -11,6 +11,6 @@
     "@CyrilVG"
   ],
   "integration_type": "hub",
-  "documentation": "https://github.com/CyrilVG/zkh_center",
-  "issue_tracker": "https://github.com/CyrilVG/zkh_center/issues"
+  "documentation": "https://github.com/CyrilVG/hass-zkh_center",
+  "issue_tracker": "https://github.com/CyrilVG/hass-zkh_center/issues"
 }
