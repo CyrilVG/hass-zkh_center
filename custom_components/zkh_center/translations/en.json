@@ -22,48 +22,12 @@
   "options": {
     "step": {
       "init": {
-        "title": "Reading submission settings",
-        "description": "{kind}, meter № {serial}.\nVerify source units. Automatic submission is experimental.",
-        "data": {
-          "source": "Reading source",
-          "auto": "Automatic submission",
-          "day": "Day of month (15–25)",
-          "time": "Submission time (Moscow)",
-          "notify": "Error notifications",
-          "Допустимый возраст показаний, дни": "Maximum source age (days)",
-          "Интервал обновления кабинета, дни": "Account refresh interval (days)"
-        },
-        "data_description": {
-          "Допустимый возраст показаний, дни": "1–10 days, default 7.",
-          "Интервал обновления кабинета, дни": "1–30 days, default weekly."
-        }
-      },
-      "select_meter": {
-        "title": "Choose meter",
-        "data": {
-          "meter": "Meter"
-        }
+        "title": "Reading sources",
+        "description": "Choose a sensor per meter. Confirm suggested sources. Units must match.\n{meters}"
       }
     },
     "abort": {
       "not_ready": "Integration not ready"
-    },
-    "error": {
-      "source_required": "Select a source for automatic submission"
-    }
-  },
-  "entity": {
-    "sensor": {
-      "schedule_status": {
-        "name": "Automatic submission result",
-        "state": {
-          "never": "Never",
-          "pending": "Pending",
-          "skipped": "Skipped",
-          "unconfirmed": "Unconfirmed",
-          "success": "Successful"
-        }
-      }
     }
   }
 }

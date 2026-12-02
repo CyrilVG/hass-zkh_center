@@ -1,6 +1,5 @@
 import asyncio
 from datetime import timedelta
-from homeassistant.util import dt as dt_util
 from decimal import Decimal
 import aiohttp
 import voluptuous as vol
@@ -11,25 +10,20 @@ from homeassistant.helpers import config_validation as cv
 from .api import Client, AuthError, ParseError, SubmissionError
 from .const import DOMAIN, PLATFORMS
 from .source import source_value
-from .schedule import Schedule
 import logging
 _LOGGER = logging.getLogger(__name__)
 
 class Coordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry, session):
-        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(days=entry.options.get('poll_days', 7)))
+        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(hours=1))
         self.entry = entry
         self.session = session
         self.client = Client(session, entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])
         self.lock = asyncio.Lock()
         self.pending = {}
-        self.last_successful_poll = None
     async def _async_update_data(self):
         async with self.lock:
-            try:
-                result = await self.client.read()
-                self.last_successful_poll = dt_util.utcnow()
-                return result
+            try: return await self.client.read()
             except AuthError as e: raise ConfigEntryAuthFailed('Login failed') from e
             except (ParseError, aiohttp.ClientError, TimeoutError) as e: raise UpdateFailed(type(e).__name__) from e
     async def send(self, meter_id, value):
@@ -37,7 +31,6 @@ class Coordinator(DataUpdateCoordinator):
             try: result = await self.client.submit(meter_id, Decimal(str(value)))
             except (SubmissionError, ParseError, AuthError, aiohttp.ClientError, TimeoutError, ArithmeticError) as e:
                 raise HomeAssistantError(str(e) if isinstance(e, SubmissionError) else 'Request failed; check account before retrying') from e
-            self.last_successful_poll = dt_util.utcnow()
             self.async_set_updated_data(result)
 
 async def async_setup_entry(hass, entry):
@@ -48,8 +41,6 @@ async def async_setup_entry(hass, entry):
         await session.close()
         raise
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coord
-    coord.schedule = Schedule(coord)
-    await coord.schedule.start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload_entry))
     if not hass.services.has_service(DOMAIN, 'submit_reading'):
@@ -76,7 +67,6 @@ async def _reload_entry(hass, entry):
 async def async_unload_entry(hass, entry):
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS): return False
     coord = hass.data[DOMAIN].pop(entry.entry_id)
-    await coord.schedule.stop()
     await coord.session.close()
     if not hass.data[DOMAIN]:
         hass.services.async_remove(DOMAIN, 'submit_reading')
