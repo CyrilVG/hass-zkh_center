@@ -17,7 +17,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class Coordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry, session):
-        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(minutes=entry.options.get('update_minutes', 60)))
+        super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(days=entry.options.get('poll_days', 7)))
         self.entry = entry
         self.session = session
         self.client = Client(session, entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])

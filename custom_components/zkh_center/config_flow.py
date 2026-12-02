@@ -94,13 +94,15 @@ class ZkhOptionsFlow(config_entries.OptionsFlow):
             if user_input['auto'] and not user_input.get('source'):
                 errors['source'] = 'source_required'
             else:
-                for key in ('source', 'auto', 'day', 'time', 'notify', 'max_age'):
+                for key in ('source', 'auto', 'day', 'time', 'notify', 'source_age_days'):
                     storage_key = key + '_' + mid
                     if key == 'source' and not user_input.get(key):
                         opts.pop(storage_key, None)
                     else:
-                        opts[storage_key] = int(user_input[key]) if key in ('day', 'max_age') else user_input[key]
-                opts['update_minutes'] = int(user_input['update_minutes'])
+                        opts[storage_key] = int(user_input[key]) if key in ('day', 'source_age_days') else user_input[key]
+                opts['poll_days'] = int(user_input['poll_days'])
+                opts.pop('update_minutes', None)
+                opts.pop('max_age_' + mid, None)
                 return self.async_create_entry(title='', data=opts)
         source_key = 'source_' + mid
         suggested = opts.get(source_key)
@@ -115,8 +117,8 @@ class ZkhOptionsFlow(config_entries.OptionsFlow):
                 NumberSelector(NumberSelectorConfig(min=15, max=25, step=1, mode=NumberSelectorMode.BOX)),
             vol.Required('time', default=opts.get('time_' + mid, '11:00:00')): TimeSelector(),
             vol.Required('notify', default=opts.get('notify_' + mid, True)): BooleanSelector(),
-            vol.Required('max_age', default=opts.get('max_age_' + mid, 48)): NumberSelector(NumberSelectorConfig(min=1, max=168, step=1, mode=NumberSelectorMode.BOX)),
-            vol.Required('update_minutes', default=opts.get('update_minutes', 60)): NumberSelector(NumberSelectorConfig(min=15, max=1440, step=15, mode=NumberSelectorMode.BOX)),
+            vol.Required('source_age_days', default=opts.get('source_age_days_' + mid, 7)): NumberSelector(NumberSelectorConfig(min=1, max=10, step=1, mode=NumberSelectorMode.BOX)),
+            vol.Required('poll_days', default=opts.get('poll_days', 7)): NumberSelector(NumberSelectorConfig(min=1, max=30, step=1, mode=NumberSelectorMode.BOX)),
         }
         schema = self.add_suggested_values_to_schema(vol.Schema(fields), user_input or {})
         return self.async_show_form(

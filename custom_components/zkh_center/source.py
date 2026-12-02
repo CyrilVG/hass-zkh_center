@@ -24,6 +24,6 @@ def fresh_source_value(coord, mid):
     state = coord.hass.states.get(coord.entry.options['source_' + mid])
     reported = getattr(state, 'last_reported', state.last_updated)
     age = (dt_util.utcnow() - reported).total_seconds()
-    if age < -60 or age > 3600 * coord.entry.options.get('max_age_' + mid, 48):
+    if age < -60 or age > 86400 * coord.entry.options.get('source_age_days_' + mid, 7):
         raise HomeAssistantError('Данные источника устарели')
     return value

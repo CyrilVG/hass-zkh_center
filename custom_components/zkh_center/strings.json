@@ -30,8 +30,8 @@
           "day": "Day of month (15–25)",
           "time": "Submission time (Moscow)",
           "notify": "Error notifications",
-          "max_age": "Maximum source age (hours)",
-          "update_minutes": "Account refresh interval (minutes)"
+          "source_age_days": "Maximum source age (days)",
+          "poll_days": "Account refresh interval (days)"
         }
       },
       "select_meter": {

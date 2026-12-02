@@ -71,12 +71,12 @@ class Schedule:
                 except HomeAssistantError as err:
                     self.block(mid, str(err))
                     continue
-                # Avoid polling every minute on server failures.
+                # At most one scheduled preflight per hour per account,
+                # regardless of whether the server responds successfully.
                 last = getattr(self, "_last_check", None)
-                if last and (now - last).total_seconds() < 600 and not c.last_update_success:
-                    continue
-                self._last_check = now
-                await c.async_request_refresh()
+                if last is None or (now - last).total_seconds() >= 3600:
+                    self._last_check = now
+                    await c.async_request_refresh()
                 if not c.last_update_success or not c.data["allowed"]:
                     self.block(mid, "Сервер недоступен или приём показаний закрыт")
                     continue
