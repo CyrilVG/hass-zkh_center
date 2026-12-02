@@ -1,0 +1,54 @@
+name: Публикация релиза
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Проверка и сборка
+        id: package
+        run: |
+          python -m compileall -q custom_components/zkh_center
+          python - <<'PY'
+          import json, os, re, zipfile
+          from pathlib import Path
+          root = Path("custom_components/zkh_center")
+          for p in [*root.rglob("*.json"), Path("hacs.json")]:
+              json.loads(p.read_text(encoding="utf-8"))
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["domain"] == root.name
+          version = manifest["version"]
+          assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+          tag = "v" + version
+          archive = "zkh_center-" + tag + ".zip"
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc":
+                      z.write(p, p.as_posix())
+              for name in ("README.md", "LICENSE", "CHANGELOG.md", "hacs.json"):
+                  z.write(name)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"tag={tag}", file=out)
+              print(f"archive={archive}", file=out)
+          PY
+      - name: Публикация на GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.package.outputs.tag }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Релиз уже существует; перезапись запрещена."
+            exit 1
+          fi
+          gh release create "$TAG" "$ARCHIVE" --target "$GITHUB_SHA" --title "$TAG" --notes-file CHANGELOG.md

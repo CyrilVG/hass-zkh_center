@@ -1,0 +1,39 @@
+name: Проверка интеграции
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Проверка Python и JSON
+        run: |
+          python -m compileall -q custom_components/zkh_center
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("custom_components/zkh_center")
+          for p in [*root.rglob("*.json"), Path("hacs.json")]:
+              json.loads(p.read_text(encoding="utf-8"))
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["domain"] == root.name
+          assert manifest["config_flow"]
+          assert (root / "config_flow.py").is_file()
+          for p in ("icon.png", "icon@2x.png"):
+              assert (root / "brand" / p).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+          PY
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hacs/action@main
+        with:
+          category: integration
