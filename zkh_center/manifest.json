@@ -1,0 +1,16 @@
+{
+  "domain": "zkh_center",
+  "name": "ЖКХ-Центр (Самолет Энерго)",
+  "version": "0.2.1",
+  "config_flow": true,
+  "iot_class": "cloud_polling",
+  "requirements": [
+    "beautifulsoup4==4.13.4"
+  ],
+  "codeowners": [
+    "@CyrilVG"
+  ],
+  "integration_type": "hub",
+  "documentation": "https://github.com/CyrilVG/zkh_center",
+  "issue_tracker": "https://github.com/CyrilVG/zkh_center/issues"
+}

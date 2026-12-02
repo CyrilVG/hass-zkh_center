@@ -1,0 +1,40 @@
+submit_reading:
+  name: Передать показания
+  description: Передача показаний с проверкой результата. Экспериментальная функция.
+  fields:
+    account:
+      required: true
+      selector:
+        text:
+    meter_id:
+      required: true
+      selector:
+        text:
+    reading:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 999999999
+          step: 0.001
+          mode: box
+    confirm:
+      required: true
+      selector:
+        boolean:
+submit_source:
+  name: Передать показания из выбранного сенсора
+  description: Читает текущие показания из настроенного источника и отправляет их. Экспериментальная функция.
+  fields:
+    account:
+      required: true
+      selector:
+        text:
+    meter_id:
+      required: true
+      selector:
+        text:
+    confirm:
+      required: true
+      selector:
+        boolean:
