@@ -30,8 +30,12 @@
           "day": "Day of month (15–25)",
           "time": "Submission time (Moscow)",
           "notify": "Error notifications",
-          "source_age_days": "Maximum source age (days)",
-          "poll_days": "Account refresh interval (days)"
+          "Допустимый возраст показаний, дни": "Maximum source age (days)",
+          "Интервал обновления кабинета, дни": "Account refresh interval (days)"
+        },
+        "data_description": {
+          "Допустимый возраст показаний, дни": "1–10 days, default 7.",
+          "Интервал обновления кабинета, дни": "1–30 days, default weekly."
         }
       },
       "select_meter": {

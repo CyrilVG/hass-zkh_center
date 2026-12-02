@@ -91,6 +91,9 @@ class ZkhOptionsFlow(config_entries.OptionsFlow):
         opts = dict(self.config_entry.options)
         errors = {}
         if user_input is not None:
+            user_input = dict(user_input)
+            user_input['source_age_days'] = user_input.pop('Допустимый возраст показаний, дни')
+            user_input['poll_days'] = user_input.pop('Интервал обновления кабинета, дни')
             if user_input['auto'] and not user_input.get('source'):
                 errors['source'] = 'source_required'
             else:
@@ -117,10 +120,14 @@ class ZkhOptionsFlow(config_entries.OptionsFlow):
                 NumberSelector(NumberSelectorConfig(min=15, max=25, step=1, mode=NumberSelectorMode.BOX)),
             vol.Required('time', default=opts.get('time_' + mid, '11:00:00')): TimeSelector(),
             vol.Required('notify', default=opts.get('notify_' + mid, True)): BooleanSelector(),
-            vol.Required('source_age_days', default=opts.get('source_age_days_' + mid, 7)): NumberSelector(NumberSelectorConfig(min=1, max=10, step=1, mode=NumberSelectorMode.BOX)),
-            vol.Required('poll_days', default=opts.get('poll_days', 7)): NumberSelector(NumberSelectorConfig(min=1, max=30, step=1, mode=NumberSelectorMode.BOX)),
+            vol.Required('Допустимый возраст показаний, дни', default=opts.get('source_age_days_' + mid, 7)): NumberSelector(NumberSelectorConfig(min=1, max=10, step=1, mode=NumberSelectorMode.BOX)),
+            vol.Required('Интервал обновления кабинета, дни', default=opts.get('poll_days', 7)): NumberSelector(NumberSelectorConfig(min=1, max=30, step=1, mode=NumberSelectorMode.BOX)),
         }
-        schema = self.add_suggested_values_to_schema(vol.Schema(fields), user_input or {})
+        suggested_values = dict(user_input or {})
+        if 'source_age_days' in suggested_values:
+            suggested_values['Допустимый возраст показаний, дни'] = suggested_values.pop('source_age_days')
+            suggested_values['Интервал обновления кабинета, дни'] = suggested_values.pop('poll_days')
+        schema = self.add_suggested_values_to_schema(vol.Schema(fields), suggested_values)
         return self.async_show_form(
             step_id='init', data_schema=schema, errors=errors,
             description_placeholders={'serial': meter['serial'], 'kind': meter['kind']},
