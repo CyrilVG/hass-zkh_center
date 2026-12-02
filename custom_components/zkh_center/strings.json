@@ -23,7 +23,7 @@
     "step": {
       "init": {
         "title": "Reading sources",
-        "description": "Choose a sensor per meter. Confirm suggested sources. Units must match.\n{meters}"
+        "description": "Choose a sensor per meter. Confirm suggested sources. Units must match.\n{meters}\nAutomatic submission is experimental. Verify source and units. Moscow time."
       }
     },
     "abort": {

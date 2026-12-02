@@ -10,6 +10,7 @@ from homeassistant.helpers import config_validation as cv
 from .api import Client, AuthError, ParseError, SubmissionError
 from .const import DOMAIN, PLATFORMS
 from .source import source_value
+from .schedule import Schedule
 import logging
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +42,8 @@ async def async_setup_entry(hass, entry):
         await session.close()
         raise
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coord
+    coord.schedule = Schedule(coord)
+    await coord.schedule.start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_reload_entry))
     if not hass.services.has_service(DOMAIN, 'submit_reading'):

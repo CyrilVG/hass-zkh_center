@@ -34,10 +34,31 @@ class SourceSensor(Entity, SensorEntity):
             self.async_write_ha_state()
         self.async_on_remove(async_track_state_change_event(self.hass,[self.coordinator.entry.options['source_'+self.mid]],changed))
 
+class DifferenceSensor(SourceSensor):
+    @property
+    def native_value(self):
+        try:
+            previous = self.meter.get('reading')
+            if previous is not None:
+                return float(source_value(self.coordinator, self.mid) - previous)
+        except HomeAssistantError:
+            pass
+        return None
+
+class ScheduleSensor(Entity, SensorEntity):
+    @property
+    def native_value(self):
+        return self.coordinator.schedule.records.get(self.mid, {}).get('status', 'never')
+    @property
+    def extra_state_attributes(self):
+        return dict(self.coordinator.schedule.records.get(self.mid, {}))
+
 async def async_setup_entry(hass, entry, async_add_entities):
     c=hass.data[DOMAIN][entry.entry_id]
     entities=[Sensor(c,'balance','Баланс',device_class=SensorDeviceClass.MONETARY,unit='RUB')]
     for mid in c.data['meters']:
         entities += [Sensor(c,'reading','Принятые показания',mid),Sensor(c,'date','Дата показаний',mid,SensorDeviceClass.DATE),Sensor(c,'verification','Дата поверки',mid,SensorDeviceClass.DATE)]
-        if entry.options.get('source_'+mid): entities.append(SourceSensor(c,'source','Показания из источника',mid))
+        entities.append(ScheduleSensor(c,'schedule_status','Результат автоотправки',mid))
+        if entry.options.get('source_'+mid):
+            entities.extend([SourceSensor(c,'source','Показания из источника',mid), DifferenceSensor(c,'difference','Непереданное потребление',mid)])
     async_add_entities(entities)

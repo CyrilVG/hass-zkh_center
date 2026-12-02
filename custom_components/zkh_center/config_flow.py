@@ -28,7 +28,7 @@ class ZkhConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return ZkhOptionsFlow()
 
 
-from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
+from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig, TimeSelector
 from homeassistant.helpers import entity_registry as er
 import re
 from decimal import Decimal, InvalidOperation
@@ -71,6 +71,10 @@ class ZkhOptionsFlow(config_entries.OptionsFlow):
             suggested = old or (suggest_source(self.hass, meter) if key not in self.config_entry.options else None)
             marker = vol.Optional(key, description={'suggested_value': suggested} if suggested else {})
             fields[marker] = EntitySelector(EntitySelectorConfig(domain='sensor', exclude_entities=[e.entity_id for e in er.async_get(self.hass).entities.values() if e.platform == DOMAIN]))
+            fields[vol.Required('auto_' + mid, default=self.config_entry.options.get('auto_' + mid, False))] = bool
+            fields[vol.Required('day_' + mid, default=self.config_entry.options.get('day_' + mid, 15))] = vol.All(vol.Coerce(int), vol.Range(min=15, max=25))
+            fields[vol.Required('time_' + mid, default=self.config_entry.options.get('time_' + mid, '11:00:00'))] = TimeSelector()
+            fields[vol.Required('notify_' + mid, default=self.config_entry.options.get('notify_' + mid, True))] = bool
         # Dynamic field labels are supplied by placeholders in the step description.
-        description = '\n'.join(f'source_{mid}: {m["serial"]} ({m["kind"]})' for mid,m in coord.data['meters'].items())
+        description = '\n'.join(f'{m["serial"]} ({m["kind"]}): source_{mid} — источник, auto_{mid} — автоотправка, day_{mid} — день, time_{mid} — время (МСК), notify_{mid} — уведомления' for mid,m in coord.data['meters'].items())
         return self.async_show_form(step_id='init', data_schema=vol.Schema(fields), description_placeholders={'meters': description})
