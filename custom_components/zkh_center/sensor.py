@@ -46,6 +46,14 @@ class DifferenceSensor(SourceSensor):
         return None
 
 class ScheduleSensor(Entity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ['never', 'pending', 'skipped', 'unconfirmed', 'success']
+    _attr_translation_key = 'schedule_status'
+    _attr_name = None
+
+    def __init__(self, coord, key, name, mid=None):
+        super().__init__(coord, key, name, mid)
+        self._attr_name = None
     @property
     def native_value(self):
         return self.coordinator.schedule.records.get(self.mid, {}).get('status', 'never')

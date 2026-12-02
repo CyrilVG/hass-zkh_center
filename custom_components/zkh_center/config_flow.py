@@ -28,7 +28,7 @@ class ZkhConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return ZkhOptionsFlow()
 
 
-from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig, TimeSelector
+from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig, TimeSelector, BooleanSelector, NumberSelector, NumberSelectorConfig, NumberSelectorMode, SelectSelector, SelectSelectorConfig, SelectSelectorMode
 from homeassistant.helpers import entity_registry as er
 import re
 from decimal import Decimal, InvalidOperation
@@ -60,21 +60,59 @@ def suggest_source(hass, meter):
 class ZkhOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         coord = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
-        if not coord or not coord.data:
+        if not coord or not coord.data or not coord.data.get('meters'):
             return self.async_abort(reason='not_ready')
+        self._meters = coord.data['meters']
+        if len(self._meters) == 1:
+            self._mid = next(iter(self._meters))
+            return await self.async_step_meter()
+        if user_input is not None and user_input['meter'] in self._meters:
+            self._mid = user_input['meter']
+            return await self.async_step_meter()
+        choices = [
+            {'value': mid, 'label': f"{meter['kind']} — № {meter['serial']}"}
+            for mid, meter in self._meters.items()
+        ]
+        return self.async_show_form(
+            step_id='init',
+            data_schema=vol.Schema({
+                vol.Required('meter'): SelectSelector(SelectSelectorConfig(
+                    options=choices, mode=SelectSelectorMode.DROPDOWN))
+            }),
+        )
+
+    async def async_step_meter(self, user_input=None):
+        mid = self._mid
+        meter = self._meters[mid]
+        opts = dict(self.config_entry.options)
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title='', data=dict(user_input))
-        fields = {}
-        for mid, meter in coord.data['meters'].items():
-            key = 'source_' + mid
-            old = self.config_entry.options.get(key)
-            suggested = old or (suggest_source(self.hass, meter) if key not in self.config_entry.options else None)
-            marker = vol.Optional(key, description={'suggested_value': suggested} if suggested else {})
-            fields[marker] = EntitySelector(EntitySelectorConfig(domain='sensor', exclude_entities=[e.entity_id for e in er.async_get(self.hass).entities.values() if e.platform == DOMAIN]))
-            fields[vol.Required('auto_' + mid, default=self.config_entry.options.get('auto_' + mid, False))] = bool
-            fields[vol.Required('day_' + mid, default=self.config_entry.options.get('day_' + mid, 15))] = vol.All(vol.Coerce(int), vol.Range(min=15, max=25))
-            fields[vol.Required('time_' + mid, default=self.config_entry.options.get('time_' + mid, '11:00:00'))] = TimeSelector()
-            fields[vol.Required('notify_' + mid, default=self.config_entry.options.get('notify_' + mid, True))] = bool
-        # Dynamic field labels are supplied by placeholders in the step description.
-        description = '\n'.join(f'{m["serial"]} ({m["kind"]}): source_{mid} — источник, auto_{mid} — автоотправка, day_{mid} — день, time_{mid} — время (МСК), notify_{mid} — уведомления' for mid,m in coord.data['meters'].items())
-        return self.async_show_form(step_id='init', data_schema=vol.Schema(fields), description_placeholders={'meters': description})
+            if user_input['auto'] and not user_input.get('source'):
+                errors['source'] = 'source_required'
+            else:
+                for key in ('source', 'auto', 'day', 'time', 'notify'):
+                    storage_key = key + '_' + mid
+                    if key == 'source' and not user_input.get(key):
+                        opts.pop(storage_key, None)
+                    else:
+                        opts[storage_key] = int(user_input[key]) if key == 'day' else user_input[key]
+                return self.async_create_entry(title='', data=opts)
+        source_key = 'source_' + mid
+        suggested = opts.get(source_key)
+        if source_key not in opts:
+            suggested = suggest_source(self.hass, meter)
+        fields = {
+            vol.Optional('source', description={'suggested_value': suggested} if suggested else {}):
+                EntitySelector(EntitySelectorConfig(domain='sensor', exclude_entities=[
+                    e.entity_id for e in er.async_get(self.hass).entities.values() if e.platform == DOMAIN])),
+            vol.Required('auto', default=opts.get('auto_' + mid, False)): BooleanSelector(),
+            vol.Required('day', default=opts.get('day_' + mid, 15)):
+                NumberSelector(NumberSelectorConfig(min=15, max=25, step=1, mode=NumberSelectorMode.BOX)),
+            vol.Required('time', default=opts.get('time_' + mid, '11:00:00')): TimeSelector(),
+            vol.Required('notify', default=opts.get('notify_' + mid, True)): BooleanSelector(),
+        }
+        schema = self.add_suggested_values_to_schema(vol.Schema(fields), user_input or {})
+        return self.async_show_form(
+            step_id='meter', data_schema=schema, errors=errors,
+            description_placeholders={'serial': meter['serial'], 'kind': meter['kind']},
+        )
